@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 import httpx
+from mcp.server.mcpserver.exceptions import ToolError
 
 from .config import GraylogSettings
 from .models import AggregateLogsInput, MessageSearchInput
@@ -22,8 +23,12 @@ _SENSITIVE_RESPONSE_KEYS = {
 }
 
 
-class GraylogApiError(RuntimeError):
-    """Raised when Graylog returns an error response or cannot be reached."""
+class GraylogApiError(ToolError):
+    """Raised when Graylog returns an error response or cannot be reached.
+
+    A ToolError, so MCP SDK 2 passes the message to the client instead of masking it
+    as a bare "Error executing tool <name>".
+    """
 
 
 class GraylogClient:

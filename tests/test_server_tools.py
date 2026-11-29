@@ -4,6 +4,7 @@ import pytest
 from mcp import Client
 from mcp.server import MCPServer
 
+from mcp_graylog.graylog_client import GraylogApiError
 from mcp_graylog.models import AggregateLogsInput, MessageSearchInput, RelativeTimeRange
 from mcp_graylog.server import create_mcp_server, create_tool_handlers
 
@@ -207,3 +208,19 @@ async def test_mcp_v2_client_can_discover_and_call_tools() -> None:
     assert "get_system_info" in {tool.name for tool in tools.tools}
     assert result.is_error is False
     assert result.structured_content == {"version": "6.3.0"}
+
+
+class FailingGraylogClient(FakeGraylogClient):
+    def get_system_info(self) -> dict[str, Any]:
+        raise GraylogApiError("Graylog API returned HTTP 400: Failed to parse query")
+
+
+@pytest.mark.asyncio
+async def test_graylog_api_error_reaches_the_client() -> None:
+    server = create_mcp_server(FailingGraylogClient())
+
+    async with Client(server) as client:
+        result = await client.call_tool("get_system_info", {})
+
+    assert result.is_error is True
+    assert "HTTP 400: Failed to parse query" in result.content[0].text
